@@ -1,0 +1,846 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <base target="_top" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>課題管理システム (Backlog連携)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              primary: {
+                50: "#e3f2fd",
+                100: "#bbdefb",
+                200: "#90caf9",
+                300: "#64b5f6",
+                400: "#42a5f5",
+                500: "#2196f3",
+                600: "#1e88e5",
+                700: "#1976d2",
+                800: "#1565c0",
+                900: "#0d47a1",
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      @keyframes slideIn {
+        from {
+          transform: translateX(400px);
+          opacity: 0;
+        }
+        to {
+          transform: translateX(0);
+          opacity: 1;
+        }
+      }
+      .notification {
+        animation: slideIn 0.3s ease-out;
+      }
+
+      /* ========== マークダウン表示の改善 ========== */
+      .markdown-content {
+        text-align: left !important;
+        max-width: none !important;
+      }
+
+      /* 見出しのスタイル */
+      .markdown-content h1 {
+        font-size: 2em;
+        font-weight: 700;
+        margin-top: 1.5em;
+        margin-bottom: 0.75em;
+        padding-bottom: 0.3em;
+        border-bottom: 2px solid #e5e7eb;
+        line-height: 1.25;
+      }
+
+      .dark .markdown-content h1 {
+        border-bottom-color: #374151;
+      }
+
+      .markdown-content h2 {
+        font-size: 1.5em;
+        font-weight: 700;
+        margin-top: 1.25em;
+        margin-bottom: 0.5em;
+        padding-bottom: 0.2em;
+        border-bottom: 1px solid #e5e7eb;
+        line-height: 1.3;
+      }
+
+      .dark .markdown-content h2 {
+        border-bottom-color: #374151;
+      }
+
+      .markdown-content h3 {
+        font-size: 1.25em;
+        font-weight: 700;
+        margin-top: 1em;
+        margin-bottom: 0.5em;
+        line-height: 1.4;
+      }
+
+      .markdown-content h4 {
+        font-size: 1.1em;
+        font-weight: 700;
+        margin-top: 1em;
+        margin-bottom: 0.5em;
+        line-height: 1.4;
+      }
+
+      .markdown-content h5 {
+        font-size: 1em;
+        font-weight: 700;
+        margin-top: 1em;
+        margin-bottom: 0.5em;
+        line-height: 1.4;
+      }
+
+      .markdown-content h6 {
+        font-size: 0.95em;
+        font-weight: 700;
+        margin-top: 1em;
+        margin-bottom: 0.5em;
+        line-height: 1.4;
+        color: #6b7280;
+      }
+
+      .dark .markdown-content h6 {
+        color: #9ca3af;
+      }
+
+      /* 段落 */
+      .markdown-content p {
+        margin-top: 0.75em;
+        margin-bottom: 0.75em;
+        line-height: 1.7;
+      }
+
+      /* 強調 */
+      .markdown-content strong {
+        font-weight: 700;
+        color: #111827;
+      }
+
+      .dark .markdown-content strong {
+        color: #f9fafb;
+      }
+
+      .markdown-content em {
+        font-style: italic;
+        color: #374151;
+      }
+
+      .dark .markdown-content em {
+        color: #d1d5db;
+      }
+
+      /* コードブロック */
+      .markdown-content pre {
+        background-color: #f3f4f6;
+        border: 1px solid #e5e7eb;
+        border-radius: 0.375rem;
+        padding: 1rem;
+        overflow-x: auto;
+        margin: 1em 0;
+        font-size: 0.875em;
+        line-height: 1.5;
+      }
+
+      .dark .markdown-content pre {
+        background-color: #1f2937;
+        border-color: #374151;
+      }
+
+      .markdown-content pre code {
+        background-color: transparent;
+        padding: 0;
+        border: none;
+        font-size: inherit;
+        color: #111827;
+      }
+
+      .dark .markdown-content pre code {
+        color: #f9fafb;
+      }
+
+      /* インラインコード */
+      .markdown-content code {
+        background-color: #f3f4f6;
+        border: 1px solid #e5e7eb;
+        padding: 0.125rem 0.375rem;
+        border-radius: 0.25rem;
+        font-family: "Courier New", monospace;
+        font-size: 0.875em;
+        color: #dc2626;
+      }
+
+      .dark .markdown-content code {
+        background-color: #1f2937;
+        border-color: #374151;
+        color: #fca5a5;
+      }
+
+      /* リスト */
+      .markdown-content ul,
+      .markdown-content ol {
+        margin: 1em 0;
+        padding-left: 2em;
+      }
+
+      .markdown-content li {
+        margin: 0.5em 0;
+        line-height: 1.6;
+      }
+
+      .markdown-content ul {
+        list-style-type: disc;
+      }
+
+      .markdown-content ol {
+        list-style-type: decimal;
+      }
+
+      .markdown-content ul ul {
+        list-style-type: circle;
+      }
+
+      .markdown-content ul ul ul {
+        list-style-type: square;
+      }
+
+      /* 引用 */
+      .markdown-content blockquote {
+        border-left: 4px solid #3b82f6;
+        padding-left: 1rem;
+        margin: 1em 0;
+        color: #4b5563;
+        font-style: italic;
+      }
+
+      .dark .markdown-content blockquote {
+        border-left-color: #60a5fa;
+        color: #9ca3af;
+      }
+
+      /* テーブル */
+      .markdown-content table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 1em 0;
+        font-size: 0.95em;
+      }
+
+      .markdown-content th,
+      .markdown-content td {
+        border: 1px solid #e5e7eb;
+        padding: 0.5rem 0.75rem;
+        text-align: left;
+      }
+
+      .dark .markdown-content th,
+      .dark .markdown-content td {
+        border-color: #374151;
+      }
+
+      .markdown-content th {
+        background-color: #f9fafb;
+        font-weight: 600;
+      }
+
+      .dark .markdown-content th {
+        background-color: #1f2937;
+      }
+
+      .markdown-content tr:nth-child(even) {
+        background-color: #f9fafb;
+      }
+
+      .dark .markdown-content tr:nth-child(even) {
+        background-color: #111827;
+      }
+
+      /* 水平線 */
+      .markdown-content hr {
+        border: none;
+        border-top: 2px solid #e5e7eb;
+        margin: 2em 0;
+      }
+
+      .dark .markdown-content hr {
+        border-top-color: #374151;
+      }
+
+      /* リンク */
+      .markdown-content a {
+        color: #2563eb;
+        text-decoration: underline;
+      }
+
+      .markdown-content a:hover {
+        color: #1d4ed8;
+      }
+
+      .dark .markdown-content a {
+        color: #60a5fa;
+      }
+
+      .dark .markdown-content a:hover {
+        color: #93c5fd;
+      }
+
+      /* 画像 */
+      .markdown-content img {
+        max-width: 100%;
+        height: auto;
+        margin: 1em 0;
+        border-radius: 0.375rem;
+      }
+    </style>
+  </head>
+  <body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-200">
+    <div class="container mx-auto px-4 py-5 max-w-screen-2xl">
+      <!-- Header -->
+      <header
+        class="bg-gradient-to-r from-slate-800 to-slate-700 dark:from-slate-900 dark:to-slate-800 text-white rounded-lg shadow-lg p-5 mb-5"
+      >
+        <div class="flex items-center justify-between mb-3">
+          <h1 class="text-2xl font-bold">📋 課題管理システム v2.0</h1>
+          <button
+            onclick="toggleDarkMode()"
+            class="p-2 rounded-lg bg-slate-700 hover:bg-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors"
+            title="ダークモード切り替え"
+          >
+            <span id="darkModeIcon">🌙</span>
+          </button>
+        </div>
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div class="text-sm opacity-90">
+            ログイン中: <span id="currentUser" class="font-medium">読み込み中...</span>
+            <span class="ml-2 inline-block bg-blue-500/20 text-blue-200 px-2 py-1 rounded text-xs"
+              >Backlog同期対応</span
+            >
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-xs" id="syncStatus">最終同期: 未実行</span>
+            <button
+              id="syncButton"
+              onclick="triggerManualSync()"
+              class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed rounded text-sm font-medium transition-colors"
+            >
+              🔄 手動同期
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <div class="flex flex-col lg:flex-row gap-5">
+        <!-- Task List Panel -->
+        <div
+          class="lg:w-96 bg-white dark:bg-gray-800 rounded-lg shadow-md p-5 lg:max-h-[calc(100vh-200px)] overflow-y-auto"
+        >
+          <h2 class="text-lg font-bold mb-4 pb-3 border-b-2 border-blue-500 dark:border-blue-600">課題一覧</h2>
+          <div id="taskList" class="text-center py-5 text-gray-500 dark:text-gray-400">読み込み中...</div>
+        </div>
+
+        <!-- Task Detail Panel -->
+        <div
+          class="flex-1 bg-white dark:bg-gray-800 rounded-lg shadow-md p-5 lg:max-h-[calc(100vh-200px)] overflow-y-auto"
+        >
+          <div id="taskDetail" class="text-center py-10 text-gray-500 dark:text-gray-400">
+            <p class="text-lg mb-2">📝 課題を選択してください</p>
+            <p class="text-sm">左側のリストから課題を選択すると、内容とコメントが表示されます</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notification Container -->
+    <div id="notificationContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <!-- Marked.js -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script>
+      let currentTaskId = null;
+      let currentUser = "";
+
+      // ダークモード初期化
+      function initDarkMode() {
+        const isDark = localStorage.getItem("darkMode") === "true";
+        if (isDark) {
+          document.documentElement.classList.add("dark");
+          document.getElementById("darkModeIcon").textContent = "☀️";
+        }
+      }
+
+      // ダークモード切り替え
+      function toggleDarkMode() {
+        const html = document.documentElement;
+        const icon = document.getElementById("darkModeIcon");
+
+        if (html.classList.contains("dark")) {
+          html.classList.remove("dark");
+          icon.textContent = "🌙";
+          localStorage.setItem("darkMode", "false");
+        } else {
+          html.classList.add("dark");
+          icon.textContent = "☀️";
+          localStorage.setItem("darkMode", "true");
+        }
+      }
+
+      // Markedの設定
+      marked.setOptions({
+        breaks: true,
+        gfm: true,
+      });
+
+      // 初期化
+      window.onload = function () {
+        initDarkMode();
+        loadCurrentUser();
+        loadTaskList();
+        loadLastSyncTime();
+      };
+
+      // 現在のユーザー情報を取得
+      function loadCurrentUser() {
+        google.script.run
+          .withSuccessHandler(function (email) {
+            currentUser = email;
+            document.getElementById("currentUser").textContent = email;
+          })
+          .withFailureHandler(showError)
+          .getCurrentUser();
+      }
+
+      // 最終同期時刻を取得
+      function loadLastSyncTime() {
+        google.script.run
+          .withSuccessHandler(function (lastSync) {
+            const statusEl = document.getElementById("syncStatus");
+            if (lastSync) {
+              const date = new Date(lastSync);
+              statusEl.textContent = `最終同期: ${date.toLocaleString("ja-JP")}`;
+            } else {
+              statusEl.textContent = "最終同期: 未実行";
+            }
+          })
+          .withFailureHandler(function () {})
+          .getLastSyncTime();
+      }
+
+      // 手動同期の実行
+      function triggerManualSync() {
+        const btn = document.getElementById("syncButton");
+        btn.disabled = true;
+        btn.textContent = "🔄 同期中...";
+
+        google.script.run
+          .withSuccessHandler(function (result) {
+            btn.disabled = false;
+            btn.textContent = "🔄 手動同期";
+
+            if (result.success) {
+              showNotification(result.message, "success");
+              loadTaskList();
+              loadLastSyncTime();
+            } else {
+              showNotification(result.message, "error");
+            }
+          })
+          .withFailureHandler(function (error) {
+            btn.disabled = false;
+            btn.textContent = "🔄 手動同期";
+            showNotification("同期エラー: " + error.message, "error");
+          })
+          .manualSync();
+      }
+
+      // 通知表示
+      function showNotification(message, type = "success") {
+        const container = document.getElementById("notificationContainer");
+        const notification = document.createElement("div");
+
+        const bgColor = type === "success" ? "bg-green-500 dark:bg-green-600" : "bg-red-500 dark:bg-red-600";
+
+        notification.className = `notification ${bgColor} text-white px-5 py-3 rounded-lg shadow-lg max-w-sm`;
+        notification.textContent = message;
+
+        container.appendChild(notification);
+
+        setTimeout(() => {
+          notification.remove();
+        }, 5000);
+      }
+
+      // 課題一覧の読み込み
+      function loadTaskList() {
+        document.getElementById("taskList").innerHTML =
+          '<div class="text-center py-5 text-gray-500 dark:text-gray-400">読み込み中...</div>';
+
+        google.script.run.withSuccessHandler(displayTaskList).withFailureHandler(showError).getTaskList();
+      }
+
+      // 課題一覧の表示
+      function displayTaskList(tasks) {
+        const container = document.getElementById("taskList");
+
+        // エラーハンドリング: tasksがnullまたはundefinedの場合
+        if (!tasks || !Array.isArray(tasks)) {
+          console.error("Tasks is not an array:", tasks);
+          container.innerHTML =
+            '<div class="text-center py-10 text-red-500 dark:text-red-400">エラー: 課題一覧の取得に失敗しました</div>';
+          return;
+        }
+
+        if (tasks.length === 0) {
+          container.innerHTML =
+            '<div class="text-center py-10 text-gray-500 dark:text-gray-400">課題がありません</div>';
+          return;
+        }
+
+        let html = "";
+        tasks.forEach((task) => {
+          const isActive = task.id === currentTaskId;
+          const displayName = task.name.replace(".md", "");
+          const date = new Date(task.lastUpdated).toLocaleDateString("ja-JP");
+          const isBacklogSynced = task.name.startsWith("BACKLOG-");
+
+          const activeClasses = isActive
+            ? "bg-blue-50 dark:bg-blue-900/30 border-blue-500 dark:border-blue-400 border-2"
+            : "border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700";
+
+          const backlogBorder = isBacklogSynced ? "border-l-4 border-l-green-500 dark:border-l-green-400" : "";
+
+          const statusColors = {
+            未着手: "bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300",
+            進行中: "bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-200",
+            完了: "bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200",
+            保留: "bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200",
+          };
+
+          html += `
+          <div class="p-3 mb-2 border ${activeClasses} ${backlogBorder} rounded-lg cursor-pointer transition-all" onclick="loadTask('${task.id}')">
+            <div class="font-medium mb-1">
+              ${escapeHtml(displayName)}
+              ${isBacklogSynced ? '<span class="ml-2 inline-block bg-green-500 dark:bg-green-600 text-white text-xs px-2 py-0.5 rounded">Backlog</span>' : ""}
+            </div>
+            <div class="text-xs text-gray-600 dark:text-gray-400 flex justify-between items-center">
+              <span>${date}</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[task.status] || statusColors["未着手"]}">${task.status}</span>
+            </div>
+          </div>
+        `;
+        });
+
+        container.innerHTML = html;
+      }
+
+      // 課題の読み込み
+      function loadTask(taskId) {
+        currentTaskId = taskId;
+        document.getElementById("taskDetail").innerHTML =
+          '<div class="text-center py-5 text-gray-500 dark:text-gray-400">読み込み中...</div>';
+
+        google.script.run.withSuccessHandler(displayTask).withFailureHandler(showError).getTaskContent(taskId);
+      }
+
+      // 課題の表示
+      function displayTask(task) {
+        const markdownHtml = marked.parse(task.content);
+        const isBacklogSynced = task.name.startsWith("BACKLOG-");
+
+        let html = `
+        <div class="mb-5 pb-4 border-b border-gray-200 dark:border-gray-700">
+          <h1 class="text-2xl font-bold mb-3">${escapeHtml(task.name.replace(".md", ""))}</h1>
+          ${
+            !isBacklogSynced
+              ? `
+          <div class="flex items-center gap-3">
+            <label class="text-sm font-medium">ステータス:</label>
+            <select onchange="updateTaskStatus('${task.id}', this.value)" 
+              class="px-3 py-1.5 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded text-sm cursor-pointer">
+              <option value="未着手">未着手</option>
+              <option value="進行中">進行中</option>
+              <option value="完了">完了</option>
+              <option value="保留">保留</option>
+            </select>
+          </div>
+          `
+              : '<p class="text-green-600 dark:text-green-400 text-sm">⚠️ この課題はBacklogから同期されています。ステータスはBacklogで管理されます。</p>'
+          }
+        </div>
+        <div class="markdown-content mb-8">
+          ${markdownHtml}
+        </div>
+        ${
+          !isBacklogSynced
+            ? `
+        <div class="mt-8 pt-5 border-t-2 border-gray-200 dark:border-gray-700">
+          <div class="flex items-center gap-3 mb-4">
+            <h2 class="text-lg font-bold">💬 コメント</h2>
+            <span id="commentCount" class="text-sm text-gray-600 dark:text-gray-400"></span>
+          </div>
+          <div id="commentsList" class="text-center py-5 text-gray-500 dark:text-gray-400">読み込み中...</div>
+          <div class="mt-4 p-4 bg-gray-50 dark:bg-gray-900 rounded-lg">
+            <div class="flex gap-3 mb-3 border-b border-gray-200 dark:border-gray-700">
+              <div class="form-tab px-4 py-2 cursor-pointer border-b-2 border-blue-500 text-blue-600 dark:text-blue-400 font-medium" onclick="switchTab('write')">✍️ 書く</div>
+              <div class="form-tab px-4 py-2 cursor-pointer border-b-2 border-transparent hover:bg-gray-100 dark:hover:bg-gray-800" onclick="switchTab('preview')">👁️ プレビュー</div>
+            </div>
+            <div id="writeTab" class="tab-content">
+              <textarea id="commentInput" placeholder="マークダウン形式で入力できます..." oninput="updatePreview()"
+                class="w-full min-h-[120px] p-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 rounded resize-y"></textarea>
+              <div class="text-xs text-gray-600 dark:text-gray-400 mt-2 p-2 bg-white dark:bg-gray-800 rounded">
+                マークダウン記法が使えます
+              </div>
+            </div>
+            <div id="previewTab" class="tab-content hidden">
+              <div id="commentPreview" class="markdown-content min-h-[120px] p-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 rounded">
+                プレビューがここに表示されます
+              </div>
+            </div>
+            <button onclick="submitComment()" 
+              class="mt-3 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded font-medium transition-colors">
+              コメントを投稿
+            </button>
+          </div>
+        </div>
+        `
+            : '<p class="mt-8 text-gray-600 dark:text-gray-400">コメント機能はBacklog同期課題では使用できません。Backlogでコメントを投稿してください。</p>'
+        }
+      `;
+
+        document.getElementById("taskDetail").innerHTML = html;
+
+        if (!isBacklogSynced) {
+          loadComments(task.id);
+        }
+      }
+
+      // タブ切り替え
+      function switchTab(tabName) {
+        const tabs = document.querySelectorAll(".form-tab");
+        const writeTab = document.getElementById("writeTab");
+        const previewTab = document.getElementById("previewTab");
+
+        tabs.forEach((tab, index) => {
+          if ((tabName === "write" && index === 0) || (tabName === "preview" && index === 1)) {
+            tab.classList.add("border-blue-500", "text-blue-600", "dark:text-blue-400", "font-medium");
+            tab.classList.remove("border-transparent");
+          } else {
+            tab.classList.remove("border-blue-500", "text-blue-600", "dark:text-blue-400", "font-medium");
+            tab.classList.add("border-transparent");
+          }
+        });
+
+        if (tabName === "write") {
+          writeTab.classList.remove("hidden");
+          previewTab.classList.add("hidden");
+        } else {
+          writeTab.classList.add("hidden");
+          previewTab.classList.remove("hidden");
+          updatePreview();
+        }
+      }
+
+      // プレビュー更新
+      function updatePreview() {
+        const input = document.getElementById("commentInput");
+        const preview = document.getElementById("commentPreview");
+
+        if (input && preview) {
+          const markdown = input.value || "プレビューがここに表示されます";
+          preview.innerHTML = marked.parse(markdown);
+        }
+      }
+
+      // コメント一覧の読み込み
+      function loadComments(taskId) {
+        google.script.run.withSuccessHandler(displayComments).withFailureHandler(showError).getComments(taskId);
+      }
+
+      // コメントの表示
+      function displayComments(comments) {
+        const container = document.getElementById("commentsList");
+        const countEl = document.getElementById("commentCount");
+
+        if (countEl) {
+          countEl.textContent = `(${comments.length}件)`;
+        }
+
+        if (comments.length === 0) {
+          container.innerHTML =
+            '<div class="text-center py-5 text-gray-500 dark:text-gray-400">まだコメントがありません</div>';
+          return;
+        }
+
+        let html = "";
+        comments.forEach((comment) => {
+          const date = new Date(comment.timestamp).toLocaleString("ja-JP");
+          const contentHtml = marked.parse(comment.content);
+          const isOwnComment = comment.author === currentUser;
+
+          html += `
+          <div id="comment-${comment.id}" class="bg-gray-50 dark:bg-gray-900 p-4 mb-3 rounded-lg border-l-4 border-blue-500">
+            <div class="flex justify-between text-sm text-gray-600 dark:text-gray-400 mb-2">
+              <span class="font-medium text-gray-900 dark:text-gray-100">${escapeHtml(comment.author)}</span>
+              <span>${date}</span>
+            </div>
+            <div class="markdown-content comment-content">${contentHtml}</div>
+            ${
+              isOwnComment
+                ? `
+              <div class="mt-2 flex gap-2">
+                <button onclick="editComment('${comment.id}', \`${escapeForJs(comment.content)}\`)" 
+                  class="text-xs px-3 py-1 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors">
+                  ✏️ 編集
+                </button>
+                <button onclick="deleteComment('${comment.id}')" 
+                  class="text-xs px-3 py-1 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors">
+                  🗑️ 削除
+                </button>
+              </div>
+            `
+                : ""
+            }
+          </div>
+        `;
+        });
+
+        container.innerHTML = html;
+      }
+
+      // コメントの投稿
+      function submitComment() {
+        const input = document.getElementById("commentInput");
+        const content = input.value.trim();
+
+        if (!content) {
+          alert("コメント内容を入力してください");
+          return;
+        }
+
+        const btn = event.target;
+        btn.disabled = true;
+        btn.textContent = "投稿中...";
+
+        google.script.run
+          .withSuccessHandler(function () {
+            input.value = "";
+            btn.disabled = false;
+            btn.textContent = "コメントを投稿";
+            loadComments(currentTaskId);
+            updatePreview();
+          })
+          .withFailureHandler(function (error) {
+            btn.disabled = false;
+            btn.textContent = "コメントを投稿";
+            showError(error);
+          })
+          .addComment(currentTaskId, content, null);
+      }
+
+      // コメントの編集
+      function editComment(commentId, content) {
+        const commentEl = document.getElementById("comment-" + commentId);
+        const contentEl = commentEl.querySelector(".comment-content");
+
+        contentEl.innerHTML = `
+        <textarea id="edit-${commentId}" class="w-full min-h-[100px] p-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 rounded mb-2 resize-y">${escapeHtml(content)}</textarea>
+        <button onclick="saveCommentEdit('${commentId}')" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-sm mr-2">保存</button>
+        <button onclick="loadComments('${currentTaskId}')" class="px-3 py-1.5 bg-gray-600 hover:bg-gray-700 text-white rounded text-sm">キャンセル</button>
+      `;
+      }
+
+      // コメント編集の保存
+      function saveCommentEdit(commentId) {
+        const textarea = document.getElementById("edit-" + commentId);
+        const newContent = textarea.value.trim();
+
+        if (!newContent) {
+          alert("コメント内容を入力してください");
+          return;
+        }
+
+        google.script.run
+          .withSuccessHandler(function () {
+            loadComments(currentTaskId);
+          })
+          .withFailureHandler(showError)
+          .updateComment(commentId, newContent);
+      }
+
+      // コメントの削除
+      function deleteComment(commentId) {
+        if (!confirm("このコメントを削除してもよろしいですか?")) {
+          return;
+        }
+
+        google.script.run
+          .withSuccessHandler(function () {
+            loadComments(currentTaskId);
+          })
+          .withFailureHandler(showError)
+          .deleteComment(commentId);
+      }
+
+      // ステータスの更新
+      function updateTaskStatus(taskId, status) {
+        google.script.run
+          .withSuccessHandler(function () {
+            loadTaskList();
+          })
+          .withFailureHandler(showError)
+          .updateStatus(taskId, status);
+      }
+
+      // エラー表示
+      function showError(error) {
+        console.error("Error:", error);
+        const errorMessage = error.message || error.toString();
+        showNotification("エラーが発生しました: " + errorMessage, "error");
+
+        // 課題一覧のエラー表示
+        const taskListContainer = document.getElementById("taskList");
+        if (taskListContainer && taskListContainer.innerHTML.includes("読み込み中")) {
+          taskListContainer.innerHTML = `
+          <div class="text-center py-10 text-red-500 dark:text-red-400">
+            <p class="font-bold mb-2">エラーが発生しました</p>
+            <p class="text-sm">${errorMessage}</p>
+            <button onclick="loadTaskList()" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+              再読み込み
+            </button>
+          </div>
+        `;
+        }
+      }
+
+      // HTMLエスケープ
+      function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      // JavaScript文字列エスケープ
+      function escapeForJs(text) {
+        return text
+          .replace(/\\/g, "\\\\")
+          .replace(/`/g, "\\`")
+          .replace(/\$/g, "\\$")
+          .replace(/\n/g, "\\n")
+          .replace(/\r/g, "\\r");
+      }
+    </script>
+  </body>
+</html>

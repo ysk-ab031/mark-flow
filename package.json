@@ -1,0 +1,49 @@
+{
+  "name": "mark-flow",
+  "version": "0.1.0",
+  "description": "Markdown-based task and incident management system with Backlog integration, built on Google Apps Script",
+  "type": "module",
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "build:watch": "bun run scripts/build.ts --watch",
+    "build:skip-lint": "bun run scripts/build.ts --skip-lint",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit",
+    "lint:html": "markuplint static/**/*.html",
+    "lint": "bun run lint:html && bun run typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "bun test",
+    "test:watch": "bun test --watch",
+    "clasp:login": "bunx @google/clasp login",
+    "clasp:create": "bunx @google/clasp create --title mark-flow --rootDir dist",
+    "clasp:push": "bunx @google/clasp push",
+    "clasp:open": "bunx @google/clasp open",
+    "push": "bun run build && bun run clasp:push",
+    "deploy": "bun run build && bun run clasp:push",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,js,json}": [
+      "prettier --write"
+    ],
+    "*.html": [
+      "prettier --write",
+      "markuplint"
+    ]
+  },
+  "devDependencies": {
+    "@google/clasp": "^3.1.3",
+    "@markuplint/html-parser": "^4.6.22",
+    "@types/bun": "^1.2.0",
+    "@types/google-apps-script": "^1.0.100",
+    "esbuild": "^0.24.0",
+    "esbuild-gas-plugin": "^0.10.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.2.7",
+    "markuplint": "^4.14.0",
+    "prettier": "^3.8.1",
+    "typescript": "^5.7.0"
+  },
+  "license": "MIT"
+}

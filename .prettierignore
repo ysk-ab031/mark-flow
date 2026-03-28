@@ -1,0 +1,14 @@
+# Build output
+dist/
+
+# Dependencies
+node_modules/
+bun.lock
+
+# devenv
+.devenv/
+.devenv.flake.nix
+devenv.lock
+
+# Generated files
+*.lock

@@ -1,0 +1,58 @@
+{
+  "extends": ["markuplint:recommended"],
+  "parser": {
+    ".html$": "@markuplint/html-parser"
+  },
+  "rules": {
+    "doctype": true,
+    "character-reference": true,
+    "deprecated-attr": true,
+    "deprecated-element": true,
+    "disallowed-element": true,
+    "id-duplication": true,
+    "ineffective-attr": true,
+    "invalid-attr": {
+      "options": {
+        "allowAttrs": [
+          {
+            "name": "target",
+            "value": "_top"
+          }
+        ]
+      }
+    },
+    "no-empty-palpable-content": false,
+    "permitted-contents": true,
+    "required-attr": {
+      "options": {
+        "ignoreAttrNamePrefix": ["data-"]
+      }
+    },
+    "required-element": true,
+    "attr-duplication": true,
+    "end-tag": true,
+    "no-default-value": false,
+    "class-naming": false,
+    "require-accessible-name": "warning"
+  },
+  "nodeRules": [
+    {
+      "selector": "script",
+      "rules": {
+        "required-attr": false
+      }
+    },
+    {
+      "selector": "base",
+      "rules": {
+        "invalid-attr": false
+      }
+    },
+    {
+      "selector": "html",
+      "rules": {
+        "required-attr": false
+      }
+    }
+  ]
+}
