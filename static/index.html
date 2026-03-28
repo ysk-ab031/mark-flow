@@ -312,14 +312,23 @@
         class="bg-gradient-to-r from-slate-800 to-slate-700 dark:from-slate-900 dark:to-slate-800 text-white rounded-lg shadow-lg p-5 mb-5"
       >
         <div class="flex items-center justify-between mb-3">
-          <h1 class="text-2xl font-bold">📋 課題管理システム v2.0</h1>
-          <button
-            onclick="toggleDarkMode()"
-            class="p-2 rounded-lg bg-slate-700 hover:bg-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors"
-            title="ダークモード切り替え"
-          >
-            <span id="darkModeIcon">🌙</span>
-          </button>
+          <h1 class="text-2xl font-bold">📋 課題管理システム</h1>
+          <div class="flex items-center gap-2">
+            <button
+              onclick="openSettings()"
+              class="p-2 rounded-lg bg-slate-700 hover:bg-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors"
+              title="Backlog設定"
+            >
+              ⚙️
+            </button>
+            <button
+              onclick="toggleDarkMode()"
+              class="p-2 rounded-lg bg-slate-700 hover:bg-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors"
+              title="ダークモード切り替え"
+            >
+              <span id="darkModeIcon">🌙</span>
+            </button>
+          </div>
         </div>
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div class="text-sm opacity-90">
@@ -347,7 +356,8 @@
         <div
           class="lg:w-96 bg-white dark:bg-gray-800 rounded-lg shadow-md p-5 lg:max-h-[calc(100vh-200px)] overflow-y-auto"
         >
-          <h2 class="text-lg font-bold mb-4 pb-3 border-b-2 border-blue-500 dark:border-blue-600">課題一覧</h2>
+          <h2 class="text-lg font-bold mb-3 pb-3 border-b-2 border-blue-500 dark:border-blue-600">課題一覧</h2>
+          <div id="folderTabs" class="flex gap-1 mb-3 flex-wrap"></div>
           <div id="taskList" class="text-center py-5 text-gray-500 dark:text-gray-400">読み込み中...</div>
         </div>
 
@@ -366,12 +376,168 @@
     <!-- Notification Container -->
     <div id="notificationContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-2"></div>
 
+    <!-- Backlog Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 z-40 hidden">
+      <div class="absolute inset-0 bg-black/50" onclick="closeSettings()"></div>
+      <div class="absolute inset-y-0 right-0 w-full max-w-2xl bg-white dark:bg-gray-800 shadow-xl flex flex-col">
+        <!-- Modal Header -->
+        <div class="flex items-center justify-between p-5 border-b border-gray-200 dark:border-gray-700">
+          <h2 class="text-xl font-bold">⚙️ Backlog設定</h2>
+          <button
+            onclick="closeSettings()"
+            class="p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-xl"
+          >
+            ✕
+          </button>
+        </div>
+
+        <!-- Modal Body -->
+        <div class="flex-1 overflow-y-auto p-5">
+          <!-- Space List -->
+          <div id="settingsList">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-semibold text-gray-700 dark:text-gray-300">同期スペース一覧</h3>
+              <button
+                onclick="showSpaceForm(null)"
+                class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-sm font-medium transition-colors"
+              >
+                ＋ スペースを追加
+              </button>
+            </div>
+            <div id="spaceList" class="space-y-3">
+              <div class="text-center py-5 text-gray-500 dark:text-gray-400">読み込み中...</div>
+            </div>
+          </div>
+
+          <!-- Space Form -->
+          <div id="spaceForm" class="hidden">
+            <div class="flex items-center gap-3 mb-5">
+              <button onclick="hideSpaceForm()" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+                ← 戻る
+              </button>
+              <h3 id="spaceFormTitle" class="font-semibold">スペースを追加</h3>
+            </div>
+            <form onsubmit="saveSpace(event)" class="space-y-4">
+              <input type="hidden" id="editIndex" value="-1" />
+              <div>
+                <label class="block text-sm font-medium mb-1">スペース名 <span class="text-red-500">*</span></label>
+                <input
+                  type="text"
+                  id="fieldName"
+                  required
+                  placeholder="例: タスク管理"
+                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <p class="text-xs text-gray-500 mt-1">識別用の名前（表示・ログに使用）</p>
+              </div>
+              <div>
+                <label class="block text-sm font-medium mb-1">スペースID <span class="text-red-500">*</span></label>
+                <input
+                  type="text"
+                  id="fieldSpaceId"
+                  required
+                  placeholder="例: mycompany"
+                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <p class="text-xs text-gray-500 mt-1">mycompany.backlog.com の「mycompany」部分</p>
+              </div>
+              <div>
+                <label class="block text-sm font-medium mb-1">APIキー <span class="text-red-500">*</span></label>
+                <input
+                  type="password"
+                  id="fieldApiKey"
+                  required
+                  placeholder="Backlog APIキー"
+                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <p class="text-xs text-gray-500 mt-1">Backlogの個人設定 → API から発行</p>
+              </div>
+              <div>
+                <label class="block text-sm font-medium mb-1"
+                  >プロジェクトキー <span class="text-gray-400 font-normal">(任意)</span></label
+                >
+                <input
+                  type="text"
+                  id="fieldProjectKey"
+                  placeholder="例: PROJ（空欄で全プロジェクト）"
+                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label class="block text-sm font-medium mb-1"
+                  >同期先フォルダ名 <span class="text-red-500">*</span></label
+                >
+                <input
+                  type="text"
+                  id="fieldFolderName"
+                  required
+                  placeholder="例: tasks"
+                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <p class="text-xs text-gray-500 mt-1">Google Drive上のフォルダ名（なければ自動作成）</p>
+              </div>
+              <div>
+                <label class="block text-sm font-medium mb-1"
+                  >ファイルプレフィックス <span class="text-red-500">*</span></label
+                >
+                <input
+                  type="text"
+                  id="fieldFilePrefix"
+                  required
+                  placeholder="例: BACKLOG-"
+                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <p class="text-xs text-gray-500 mt-1">同期ファイル名の先頭に付く文字列（例: BACKLOG-PROJ-123.md）</p>
+              </div>
+              <div>
+                <label class="block text-sm font-medium mb-1"
+                  >カテゴリフィルタ <span class="text-gray-400 font-normal">(任意)</span></label
+                >
+                <input
+                  type="text"
+                  id="fieldCategoryFilter"
+                  placeholder="例: システム障害,緊急対応（カンマ区切り）"
+                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <p class="text-xs text-gray-500 mt-1">指定したカテゴリの課題のみ同期。空欄で全課題を同期。</p>
+              </div>
+              <div class="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="fieldIncludeComments"
+                  checked
+                  class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <label for="fieldIncludeComments" class="text-sm font-medium">コメントを含めて同期する</label>
+              </div>
+              <div class="flex gap-3 pt-2">
+                <button
+                  type="submit"
+                  class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded font-medium transition-colors"
+                >
+                  保存
+                </button>
+                <button
+                  type="button"
+                  onclick="hideSpaceForm()"
+                  class="px-4 py-2 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 rounded font-medium transition-colors"
+                >
+                  キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Marked.js -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 
     <script>
       let currentTaskId = null;
       let currentUser = "";
+      let currentFolder = "tasks";
 
       // ダークモード初期化
       function initDarkMode() {
@@ -404,11 +570,19 @@
         gfm: true,
       });
 
+      // リンクを新しいタブで開く
+      const renderer = new marked.Renderer();
+      renderer.link = function (href, title, text) {
+        const titleAttr = title ? ` title="${title}"` : "";
+        return `<a href="${href}"${titleAttr} target="_blank" rel="noopener noreferrer">${text}</a>`;
+      };
+      marked.use({ renderer });
+
       // 初期化
       window.onload = function () {
         initDarkMode();
         loadCurrentUser();
-        loadTaskList();
+        loadFolderTabs();
         loadLastSyncTime();
       };
 
@@ -436,7 +610,7 @@
             }
           })
           .withFailureHandler(function () {})
-          .getLastSyncTime();
+          .getLastSyncTimeMulti();
       }
 
       // 手動同期の実行
@@ -463,7 +637,7 @@
             btn.textContent = "🔄 手動同期";
             showNotification("同期エラー: " + error.message, "error");
           })
-          .manualSync();
+          .manualSyncMulti();
       }
 
       // 通知表示
@@ -483,12 +657,62 @@
         }, 5000);
       }
 
+      // フォルダタブの読み込み
+      function loadFolderTabs() {
+        google.script.run
+          .withSuccessHandler(function (configs) {
+            const folders = ["tasks"];
+            (configs || []).forEach(function (c) {
+              if (!folders.includes(c.folderName)) folders.push(c.folderName);
+            });
+            renderFolderTabs(folders);
+            loadTaskList();
+          })
+          .withFailureHandler(function () {
+            renderFolderTabs(["tasks"]);
+            loadTaskList();
+          })
+          .getBacklogConfigs();
+      }
+
+      function renderFolderTabs(folders) {
+        const tabsEl = document.getElementById("folderTabs");
+        tabsEl.innerHTML = folders
+          .map(function (folder) {
+            const isActive = folder === currentFolder;
+            const cls = isActive
+              ? "px-3 py-1 rounded text-sm font-medium bg-blue-500 text-white"
+              : "px-3 py-1 rounded text-sm font-medium bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300";
+            return `<button id="tab-${folder}" onclick="switchFolder('${folder}')" class="${cls}">${folder}</button>`;
+          })
+          .join("");
+      }
+
+      function switchFolder(folder) {
+        currentFolder = folder;
+        currentTaskId = null;
+        document.getElementById("taskDetail").innerHTML =
+          '<div class="text-center py-10 text-gray-500 dark:text-gray-400"><p class="text-lg mb-2">📝 課題を選択してください</p><p class="text-sm">左側のリストから課題を選択すると、内容とコメントが表示されます</p></div>';
+        document.querySelectorAll("#folderTabs button").forEach(function (btn) {
+          if (btn.id === "tab-" + folder) {
+            btn.className = "px-3 py-1 rounded text-sm font-medium bg-blue-500 text-white";
+          } else {
+            btn.className =
+              "px-3 py-1 rounded text-sm font-medium bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300";
+          }
+        });
+        loadTaskList();
+      }
+
       // 課題一覧の読み込み
       function loadTaskList() {
         document.getElementById("taskList").innerHTML =
           '<div class="text-center py-5 text-gray-500 dark:text-gray-400">読み込み中...</div>';
 
-        google.script.run.withSuccessHandler(displayTaskList).withFailureHandler(showError).getTaskList();
+        google.script.run
+          .withSuccessHandler(displayTaskList)
+          .withFailureHandler(showError)
+          .getTaskListFromFolder(currentFolder);
       }
 
       // 課題一覧の表示
@@ -517,10 +741,12 @@
           const isBacklogSynced = task.name.startsWith("BACKLOG-");
 
           const activeClasses = isActive
-            ? "bg-blue-50 dark:bg-blue-900/30 border-blue-500 dark:border-blue-400 border-2"
-            : "border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700";
+            ? "bg-blue-50 dark:bg-blue-900/40 ring-2 ring-blue-500 dark:ring-blue-400"
+            : "hover:bg-gray-50 dark:hover:bg-gray-700";
 
-          const backlogBorder = isBacklogSynced ? "border-l-4 border-l-green-500 dark:border-l-green-400" : "";
+          const borderClass = isBacklogSynced
+            ? "border-l-4 border border-l-green-500 dark:border-l-green-400 border-gray-200 dark:border-gray-700"
+            : "border border-gray-200 dark:border-gray-700";
 
           const statusColors = {
             未着手: "bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300",
@@ -530,7 +756,7 @@
           };
 
           html += `
-          <div class="p-3 mb-2 border ${activeClasses} ${backlogBorder} rounded-lg cursor-pointer transition-all" onclick="loadTask('${task.id}')">
+          <div id="task-item-${task.id}" class="p-3 mb-2 ${borderClass} ${activeClasses} rounded-lg cursor-pointer transition-all" onclick="loadTask('${task.id}')">
             <div class="font-medium mb-1">
               ${escapeHtml(displayName)}
               ${isBacklogSynced ? '<span class="ml-2 inline-block bg-green-500 dark:bg-green-600 text-white text-xs px-2 py-0.5 rounded">Backlog</span>' : ""}
@@ -548,7 +774,21 @@
 
       // 課題の読み込み
       function loadTask(taskId) {
+        // アクティブ状態を更新
+        if (currentTaskId) {
+          const prev = document.getElementById("task-item-" + currentTaskId);
+          if (prev) {
+            prev.classList.remove("bg-blue-50", "dark:bg-blue-900/40", "ring-2", "ring-blue-500", "dark:ring-blue-400");
+            prev.classList.add("hover:bg-gray-50", "dark:hover:bg-gray-700");
+          }
+        }
         currentTaskId = taskId;
+        const curr = document.getElementById("task-item-" + taskId);
+        if (curr) {
+          curr.classList.remove("hover:bg-gray-50", "dark:hover:bg-gray-700");
+          curr.classList.add("bg-blue-50", "dark:bg-blue-900/40", "ring-2", "ring-blue-500", "dark:ring-blue-400");
+        }
+
         document.getElementById("taskDetail").innerHTML =
           '<div class="text-center py-5 text-gray-500 dark:text-gray-400">読み込み中...</div>';
 
@@ -824,6 +1064,186 @@
         `;
         }
       }
+
+      // ===== Backlog設定 =====
+
+      let backlogConfigs = [];
+
+      function openSettings() {
+        document.getElementById("settingsModal").classList.remove("hidden");
+        hideSpaceForm();
+        loadBacklogConfigs();
+      }
+
+      function closeSettings() {
+        document.getElementById("settingsModal").classList.add("hidden");
+      }
+
+      function loadBacklogConfigs() {
+        document.getElementById("spaceList").innerHTML =
+          '<div class="text-center py-5 text-gray-500 dark:text-gray-400">読み込み中...</div>';
+
+        google.script.run
+          .withSuccessHandler(function (configs) {
+            backlogConfigs = configs || [];
+            renderSpaceList();
+          })
+          .withFailureHandler(function (error) {
+            document.getElementById("spaceList").innerHTML =
+              '<div class="text-center py-5 text-red-500">設定の読み込みに失敗しました</div>';
+            console.error(error);
+          })
+          .getBacklogConfigs();
+      }
+
+      function renderSpaceList() {
+        const container = document.getElementById("spaceList");
+
+        if (backlogConfigs.length === 0) {
+          container.innerHTML = `
+            <div class="text-center py-8 text-gray-500 dark:text-gray-400">
+              <p class="mb-2">同期設定がありません</p>
+              <p class="text-sm">「スペースを追加」からBacklogスペースを登録してください</p>
+            </div>
+          `;
+          return;
+        }
+
+        let html = "";
+        backlogConfigs.forEach((config, index) => {
+          html += `
+            <div class="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+              <div class="flex items-start justify-between">
+                <div>
+                  <div class="font-medium">${escapeHtml(config.name)}</div>
+                  <div class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                    <span>${escapeHtml(config.spaceId)}.backlog.com</span>
+                    <span class="mx-2">·</span>
+                    <span>フォルダ: ${escapeHtml(config.folderName)}</span>
+                    ${config.projectKey ? `<span class="mx-2">·</span><span>プロジェクト: ${escapeHtml(config.projectKey)}</span>` : ""}
+                  </div>
+                  ${
+                    config.categoryFilter && config.categoryFilter.length > 0
+                      ? `<div class="text-xs text-gray-400 mt-1">フィルタ: ${config.categoryFilter.map(escapeHtml).join(", ")}</div>`
+                      : ""
+                  }
+                </div>
+                <div class="flex gap-2 ml-3 shrink-0">
+                  <button onclick="showSpaceForm(${index})"
+                    class="text-xs px-3 py-1.5 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors">
+                    編集
+                  </button>
+                  <button onclick="deleteSpace(${index})"
+                    class="text-xs px-3 py-1.5 border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors">
+                    削除
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+
+        container.innerHTML = html;
+      }
+
+      function showSpaceForm(editIndex) {
+        document.getElementById("settingsList").classList.add("hidden");
+        document.getElementById("spaceForm").classList.remove("hidden");
+
+        const titleEl = document.getElementById("spaceFormTitle");
+        const editIndexInput = document.getElementById("editIndex");
+
+        if (editIndex === null) {
+          titleEl.textContent = "スペースを追加";
+          editIndexInput.value = "-1";
+          document.getElementById("fieldName").value = "";
+          document.getElementById("fieldSpaceId").value = "";
+          document.getElementById("fieldApiKey").value = "";
+          document.getElementById("fieldProjectKey").value = "";
+          document.getElementById("fieldFolderName").value = "";
+          document.getElementById("fieldFilePrefix").value = "BACKLOG-";
+          document.getElementById("fieldCategoryFilter").value = "";
+          document.getElementById("fieldIncludeComments").checked = true;
+        } else {
+          const config = backlogConfigs[editIndex];
+          titleEl.textContent = "スペースを編集";
+          editIndexInput.value = String(editIndex);
+          document.getElementById("fieldName").value = config.name;
+          document.getElementById("fieldSpaceId").value = config.spaceId;
+          document.getElementById("fieldApiKey").value = config.apiKey;
+          document.getElementById("fieldProjectKey").value = config.projectKey || "";
+          document.getElementById("fieldFolderName").value = config.folderName;
+          document.getElementById("fieldFilePrefix").value = config.filePrefix;
+          document.getElementById("fieldCategoryFilter").value = config.categoryFilter
+            ? config.categoryFilter.join(",")
+            : "";
+          document.getElementById("fieldIncludeComments").checked = config.includeComments;
+        }
+      }
+
+      function hideSpaceForm() {
+        document.getElementById("settingsList").classList.remove("hidden");
+        document.getElementById("spaceForm").classList.add("hidden");
+      }
+
+      function saveSpace(event) {
+        event.preventDefault();
+
+        const editIndex = parseInt(document.getElementById("editIndex").value);
+        const categoryFilterRaw = document.getElementById("fieldCategoryFilter").value.trim();
+
+        const config = {
+          name: document.getElementById("fieldName").value.trim(),
+          spaceId: document.getElementById("fieldSpaceId").value.trim(),
+          apiKey: document.getElementById("fieldApiKey").value.trim(),
+          projectKey: document.getElementById("fieldProjectKey").value.trim() || null,
+          folderName: document.getElementById("fieldFolderName").value.trim(),
+          filePrefix: document.getElementById("fieldFilePrefix").value.trim(),
+          categoryFilter: categoryFilterRaw
+            ? categoryFilterRaw
+                .split(",")
+                .map((s) => s.trim())
+                .filter((s) => s)
+            : null,
+          includeComments: document.getElementById("fieldIncludeComments").checked,
+        };
+
+        if (editIndex >= 0) {
+          backlogConfigs[editIndex] = config;
+        } else {
+          backlogConfigs.push(config);
+        }
+
+        google.script.run
+          .withSuccessHandler(function () {
+            hideSpaceForm();
+            renderSpaceList();
+            showNotification("設定を保存しました", "success");
+          })
+          .withFailureHandler(function (error) {
+            showNotification("保存に失敗しました: " + error.message, "error");
+          })
+          .saveBacklogConfigs(backlogConfigs);
+      }
+
+      function deleteSpace(index) {
+        const config = backlogConfigs[index];
+        if (!confirm(`「${config.name}」を削除してもよろしいですか？`)) return;
+
+        backlogConfigs.splice(index, 1);
+
+        google.script.run
+          .withSuccessHandler(function () {
+            renderSpaceList();
+            showNotification("削除しました", "success");
+          })
+          .withFailureHandler(function (error) {
+            showNotification("削除に失敗しました: " + error.message, "error");
+          })
+          .saveBacklogConfigs(backlogConfigs);
+      }
+
+      // ===== ユーティリティ =====
 
       // HTMLエスケープ
       function escapeHtml(text) {

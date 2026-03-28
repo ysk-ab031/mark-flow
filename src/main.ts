@@ -22,7 +22,8 @@ import {
 
 // BacklogSyncMulti.ts からのエクスポート
 import {
-  setupMultiBacklogCredentials,
+  getBacklogConfigs,
+  saveBacklogConfigs,
   syncAllBacklogSpaces,
   setupMultiAutoSync,
   stopMultiAutoSync,
@@ -47,7 +48,8 @@ export {
   getCurrentUser,
   getCommentStats,
   syncIssueStatus,
-  setupMultiBacklogCredentials,
+  getBacklogConfigs,
+  saveBacklogConfigs,
   syncAllBacklogSpaces,
   setupMultiAutoSync,
   stopMultiAutoSync,
@@ -76,7 +78,8 @@ global.getCommentStats = getCommentStats;
 global.syncIssueStatus = syncIssueStatus;
 
 // BacklogSyncMulti.ts functions
-global.setupMultiBacklogCredentials = setupMultiBacklogCredentials;
+global.getBacklogConfigs = getBacklogConfigs;
+global.saveBacklogConfigs = saveBacklogConfigs;
 global.syncAllBacklogSpaces = syncAllBacklogSpaces;
 global.setupMultiAutoSync = setupMultiAutoSync;
 global.stopMultiAutoSync = stopMultiAutoSync;

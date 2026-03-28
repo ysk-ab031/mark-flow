@@ -1,20 +1,11 @@
-// BacklogSyncMulti.ts - 複数Backlogスペース対応同期スクリプト
-// カテゴリフィルタリング機能付き
+// BacklogSyncMulti.ts - Backlog同期スクリプト（動的設定対応）
 
-import { BACKLOG_MULTI_CONFIG, type SyncConfig } from "./config";
+import { BACKLOG_CONFIG, type BacklogSyncConfig } from "./config";
 import {
   getOrCreateFolder,
   getOrCreateCommentsSpreadsheet,
   syncIssueStatus,
 } from "./Code";
-
-interface BacklogCredentials {
-  name: string;
-  spaceId: string;
-  apiKey: string;
-  projectKey: string | null;
-  baseUrl: string;
-}
 
 interface BacklogIssue {
   id: number;
@@ -64,133 +55,41 @@ interface SyncAllResult {
 }
 
 /**
- * 複数スペースの環境変数を一括設定（初回実行時）
+ * 設定一覧をScriptPropertiesから取得
  */
-export function setupMultiBacklogCredentials(): void {
-  const ui = SpreadsheetApp.getUi();
-  const props = PropertiesService.getScriptProperties();
-
-  ui.alert(
-    "複数Backlogスペース設定",
-    "2つのBacklogスペースの認証情報を設定します。\n\n" +
-      "1. タスク管理用Backlog\n" +
-      "2. システム障害管理用Backlog",
-    ui.ButtonSet.OK
+export function getBacklogConfigs(): BacklogSyncConfig[] {
+  const json = PropertiesService.getScriptProperties().getProperty(
+    BACKLOG_CONFIG.SYNC_CONFIGS_KEY
   );
-
-  // タスク管理用Backlog
-  ui.alert(
-    "1/2: タスク管理用Backlog",
-    "タスク管理用のBacklog情報を入力してください",
-    ui.ButtonSet.OK
-  );
-
-  const tasksSpaceId = ui.prompt(
-    "スペースID（タスク管理用）",
-    "スペースIDを入力:",
-    ui.ButtonSet.OK_CANCEL
-  );
-  if (tasksSpaceId.getSelectedButton() === ui.Button.OK) {
-    props.setProperty("BACKLOG_TASKS_SPACE_ID", tasksSpaceId.getResponseText());
+  if (!json) return [];
+  try {
+    return JSON.parse(json) as BacklogSyncConfig[];
+  } catch {
+    Logger.log("ERROR: Failed to parse BACKLOG_SYNC_CONFIGS");
+    return [];
   }
-
-  const tasksApiKey = ui.prompt(
-    "APIキー（タスク管理用）",
-    "APIキーを入力:",
-    ui.ButtonSet.OK_CANCEL
-  );
-  if (tasksApiKey.getSelectedButton() === ui.Button.OK) {
-    props.setProperty("BACKLOG_TASKS_API_KEY", tasksApiKey.getResponseText());
-  }
-
-  const tasksProjectKey = ui.prompt(
-    "プロジェクトキー（タスク管理用・オプション）",
-    "空欄で全プロジェクト:",
-    ui.ButtonSet.OK_CANCEL
-  );
-  if (
-    tasksProjectKey.getSelectedButton() === ui.Button.OK &&
-    tasksProjectKey.getResponseText()
-  ) {
-    props.setProperty("BACKLOG_TASKS_PROJECT_KEY", tasksProjectKey.getResponseText());
-  }
-
-  // システム障害管理用Backlog
-  ui.alert(
-    "2/2: システム障害管理用Backlog",
-    "システム障害管理用のBacklog情報を入力してください",
-    ui.ButtonSet.OK
-  );
-
-  const incidentSpaceId = ui.prompt(
-    "スペースID（障害管理用）",
-    "スペースIDを入力:",
-    ui.ButtonSet.OK_CANCEL
-  );
-  if (incidentSpaceId.getSelectedButton() === ui.Button.OK) {
-    props.setProperty("BACKLOG_INCIDENT_SPACE_ID", incidentSpaceId.getResponseText());
-  }
-
-  const incidentApiKey = ui.prompt(
-    "APIキー（障害管理用）",
-    "APIキーを入力:",
-    ui.ButtonSet.OK_CANCEL
-  );
-  if (incidentApiKey.getSelectedButton() === ui.Button.OK) {
-    props.setProperty("BACKLOG_INCIDENT_API_KEY", incidentApiKey.getResponseText());
-  }
-
-  const incidentProjectKey = ui.prompt(
-    "プロジェクトキー（障害管理用）",
-    "プロジェクトキーを入力:",
-    ui.ButtonSet.OK_CANCEL
-  );
-  if (
-    incidentProjectKey.getSelectedButton() === ui.Button.OK &&
-    incidentProjectKey.getResponseText()
-  ) {
-    props.setProperty(
-      "BACKLOG_INCIDENT_PROJECT_KEY",
-      incidentProjectKey.getResponseText()
-    );
-  }
-
-  ui.alert("設定完了", "複数スペースの環境変数が保存されました。", ui.ButtonSet.OK);
 }
 
 /**
- * 特定の設定の認証情報を取得
+ * 設定一覧をScriptPropertiesに保存
  */
-function getBacklogCredentialsForConfig(config: SyncConfig): BacklogCredentials {
-  const props = PropertiesService.getScriptProperties();
-  const spaceId = props.getProperty(config.spaceIdKey);
-  const apiKey = props.getProperty(config.apiKeyKey);
-  const projectKey = props.getProperty(config.projectKeyKey);
-
-  if (!spaceId || !apiKey) {
-    throw new Error(
-      `${config.name}のBacklog認証情報が設定されていません。setupMultiBacklogCredentials()を実行してください。`
-    );
-  }
-
-  return {
-    name: config.name,
-    spaceId: spaceId,
-    apiKey: apiKey,
-    projectKey: projectKey,
-    baseUrl: `https://${spaceId}.backlog.com/api/v2`,
-  };
+export function saveBacklogConfigs(configs: BacklogSyncConfig[]): void {
+  PropertiesService.getScriptProperties().setProperty(
+    BACKLOG_CONFIG.SYNC_CONFIGS_KEY,
+    JSON.stringify(configs)
+  );
 }
 
 /**
- * Backlog APIリクエスト（設定ベース）
+ * Backlog APIリクエスト
  */
-function backlogApiRequestMulti(
-  credentials: BacklogCredentials,
+function backlogApiRequest(
+  config: BacklogSyncConfig,
   endpoint: string,
   params: Record<string, unknown> = {}
 ): unknown {
-  const allParams: Record<string, unknown> = { ...params, apiKey: credentials.apiKey };
+  const baseUrl = `https://${config.spaceId}.backlog.com/api/v2`;
+  const allParams: Record<string, unknown> = { ...params, apiKey: config.apiKey };
 
   const queryString = Object.keys(allParams)
     .map((key) => {
@@ -204,7 +103,7 @@ function backlogApiRequestMulti(
     })
     .join("&");
 
-  const url = `${credentials.baseUrl}${endpoint}?${queryString}`;
+  const url = `${baseUrl}${endpoint}?${queryString}`;
 
   try {
     const response = UrlFetchApp.fetch(url, {
@@ -213,16 +112,15 @@ function backlogApiRequestMulti(
     });
 
     const statusCode = response.getResponseCode();
-
     if (statusCode !== 200) {
       throw new Error(
-        `Backlog API Error (${credentials.name}): ${statusCode} - ${response.getContentText()}`
+        `Backlog API Error (${config.name}): ${statusCode} - ${response.getContentText()}`
       );
     }
 
     return JSON.parse(response.getContentText());
   } catch (error) {
-    Logger.log(`API Request Error (${credentials.name}): ${String(error)}`);
+    Logger.log(`API Request Error (${config.name}): ${String(error)}`);
     throw error;
   }
 }
@@ -230,39 +128,27 @@ function backlogApiRequestMulti(
 /**
  * カテゴリでフィルタリングした課題一覧を取得
  */
-function getBacklogIssuesFiltered(
-  credentials: BacklogCredentials,
-  config: SyncConfig
-): BacklogIssue[] {
+function getBacklogIssuesFiltered(config: BacklogSyncConfig): BacklogIssue[] {
   const params: Record<string, unknown> = {
     count: 100,
     order: "desc",
   };
 
-  // プロジェクトキーが指定されている場合
-  if (credentials.projectKey) {
-    const project = backlogApiRequestMulti(
-      credentials,
-      `/projects/${credentials.projectKey}`
-    ) as { id: number };
+  if (config.projectKey) {
+    const project = backlogApiRequest(config, `/projects/${config.projectKey}`) as {
+      id: number;
+    };
     params.projectId = [project.id];
   }
 
   let allIssues: BacklogIssue[] = [];
   let offset = 0;
 
-  // ページネーション対応
   while (true) {
     params.offset = offset;
-    const issues = backlogApiRequestMulti(
-      credentials,
-      "/issues",
-      params
-    ) as BacklogIssue[];
+    const issues = backlogApiRequest(config, "/issues", params) as BacklogIssue[];
 
-    if (issues.length === 0) {
-      break;
-    }
+    if (issues.length === 0) break;
 
     allIssues = allIssues.concat(issues);
     offset += issues.length;
@@ -271,66 +157,43 @@ function getBacklogIssuesFiltered(
       Utilities.sleep(1000);
     }
 
-    // 安全のため1000件で打ち切り
     if (offset >= 1000) {
       Logger.log(
-        `警告: ${credentials.name} - 1000件以上の課題があります。最初の1000件のみ取得します。`
+        `警告: ${config.name} - 1000件以上の課題があります。最初の1000件のみ取得します。`
       );
       break;
     }
   }
 
-  // カテゴリフィルタリング
   if (config.categoryFilter && config.categoryFilter.length > 0) {
     Logger.log(
-      `カテゴリフィルタ適用 (${credentials.name}): ${config.categoryFilter.join(", ")}`
+      `カテゴリフィルタ適用 (${config.name}): ${config.categoryFilter.join(", ")}`
     );
 
-    const filteredIssues = allIssues.filter((issue) => {
-      if (!issue.category || issue.category.length === 0) {
-        return false;
-      }
-
-      // 課題のカテゴリ名を取得
-      const issueCategoryNames = issue.category.map((cat) => cat.name);
-
-      // フィルタに指定されたカテゴリのいずれかに一致するか確認
-      return config.categoryFilter!.some((filterCat) =>
-        issueCategoryNames.includes(filterCat)
-      );
+    const filtered = allIssues.filter((issue) => {
+      if (!issue.category || issue.category.length === 0) return false;
+      const names = issue.category.map((c) => c.name);
+      return config.categoryFilter!.some((f) => names.includes(f));
     });
 
-    Logger.log(
-      `${credentials.name}: ${allIssues.length}件中 ${filteredIssues.length}件をフィルタ`
-    );
-    return filteredIssues;
+    Logger.log(`${config.name}: ${allIssues.length}件中 ${filtered.length}件をフィルタ`);
+    return filtered;
   }
 
-  Logger.log(`${credentials.name}: ${allIssues.length}件取得（フィルタなし）`);
+  Logger.log(`${config.name}: ${allIssues.length}件取得（フィルタなし）`);
   return allIssues;
 }
 
 /**
  * 課題の詳細とコメントを取得
  */
-function getBacklogIssueDetailMulti(
-  credentials: BacklogCredentials,
-  issueIdOrKey: string
-): IssueDetail {
-  const issue = backlogApiRequestMulti(
-    credentials,
-    `/issues/${issueIdOrKey}`
-  ) as BacklogIssue;
-  const comments = backlogApiRequestMulti(
-    credentials,
-    `/issues/${issueIdOrKey}/comments`,
-    { count: 100 }
-  ) as BacklogComment[];
+function getBacklogIssueDetail(config: BacklogSyncConfig, issueKey: string): IssueDetail {
+  const issue = backlogApiRequest(config, `/issues/${issueKey}`) as BacklogIssue;
+  const comments = backlogApiRequest(config, `/issues/${issueKey}/comments`, {
+    count: 100,
+  }) as BacklogComment[];
 
-  return {
-    issue: issue,
-    comments: comments,
-  };
+  return { issue, comments };
 }
 
 /**
@@ -360,24 +223,18 @@ function convertBacklogTextToMarkdown(text: string): string {
 }
 
 /**
- * マークダウン変換（複数スペース対応）
+ * 課題をマークダウンに変換
  */
-function convertIssueToMarkdownMulti(
+function convertIssueToMarkdown(
   issueDetail: IssueDetail,
-  credentials: BacklogCredentials,
-  config: SyncConfig
+  config: BacklogSyncConfig
 ): string {
-  const issue = issueDetail.issue;
-  const comments = issueDetail.comments;
+  const { issue, comments } = issueDetail;
 
-  let markdown = "";
+  let markdown = `# ${issue.summary}\n\n`;
 
-  // ヘッダー
-  markdown += `# ${issue.summary}\n\n`;
-
-  // メタ情報
   markdown += `## 📋 課題情報\n\n`;
-  markdown += `- **Backlogスペース**: ${credentials.name}\n`;
+  markdown += `- **Backlogスペース**: ${config.name}\n`;
   markdown += `- **課題キー**: ${issue.issueKey}\n`;
   markdown += `- **ステータス**: ${issue.status.name}\n`;
   markdown += `- **優先度**: ${issue.priority.name}\n`;
@@ -386,66 +243,41 @@ function convertIssueToMarkdownMulti(
   markdown += `- **作成日**: ${formatDate(issue.created)}\n`;
   markdown += `- **更新日**: ${formatDate(issue.updated)}\n`;
 
-  if (issue.startDate) {
-    markdown += `- **開始日**: ${issue.startDate}\n`;
-  }
+  if (issue.startDate) markdown += `- **開始日**: ${issue.startDate}\n`;
+  if (issue.dueDate) markdown += `- **期限日**: ${issue.dueDate}\n`;
+  if (issue.estimatedHours) markdown += `- **予定時間**: ${issue.estimatedHours}時間\n`;
+  if (issue.actualHours) markdown += `- **実績時間**: ${issue.actualHours}時間\n`;
 
-  if (issue.dueDate) {
-    markdown += `- **期限日**: ${issue.dueDate}\n`;
-  }
-
-  if (issue.estimatedHours) {
-    markdown += `- **予定時間**: ${issue.estimatedHours}時間\n`;
-  }
-
-  if (issue.actualHours) {
-    markdown += `- **実績時間**: ${issue.actualHours}時間\n`;
-  }
-
-  // カテゴリー
   if (issue.category && issue.category.length > 0) {
     markdown += `- **カテゴリー**: ${issue.category.map((c) => c.name).join(", ")}\n`;
   }
-
-  // バージョン
   if (issue.versions && issue.versions.length > 0) {
     markdown += `- **バージョン**: ${issue.versions.map((v) => v.name).join(", ")}\n`;
   }
-
-  // マイルストーン
   if (issue.milestone && issue.milestone.length > 0) {
     markdown += `- **マイルストーン**: ${issue.milestone.map((m) => m.name).join(", ")}\n`;
   }
 
   markdown += `\n---\n\n`;
-
-  // 詳細
   markdown += `## 📝 詳細\n\n`;
   markdown += convertBacklogTextToMarkdown(issue.description || "詳細なし");
   markdown += `\n\n`;
 
-  // コメント
   if (config.includeComments && comments.length > 0) {
     markdown += `## 💬 コメント (${comments.length}件)\n\n`;
-
     comments.forEach((comment, index) => {
       markdown += `### コメント #${index + 1}\n\n`;
       markdown += `**投稿者**: ${comment.createdUser.name}  \n`;
       markdown += `**投稿日**: ${formatDate(comment.created)}\n\n`;
-
-      if (comment.content) {
-        markdown += convertBacklogTextToMarkdown(comment.content);
-      } else {
-        markdown += "_(コメントなし)_";
-      }
-
+      markdown += comment.content
+        ? convertBacklogTextToMarkdown(comment.content)
+        : "_(コメントなし)_";
       markdown += `\n\n---\n\n`;
     });
   }
 
-  // Backlogへのリンク
   markdown += `## 🔗 リンク\n\n`;
-  markdown += `[Backlogで開く](https://${credentials.spaceId}.backlog.com/view/${issue.issueKey})\n`;
+  markdown += `[Backlogで開く](https://${config.spaceId}.backlog.com/view/${issue.issueKey})\n`;
 
   return markdown;
 }
@@ -453,16 +285,13 @@ function convertIssueToMarkdownMulti(
 /**
  * 特定の設定に対して同期を実行
  */
-function syncConfigToMarkdown(config: SyncConfig): SyncResult {
+function syncConfig(config: BacklogSyncConfig): SyncResult {
   Logger.log(`=== ${config.name} 同期開始 ===`);
 
   try {
-    const credentials = getBacklogCredentialsForConfig(config);
-    const issues = getBacklogIssuesFiltered(credentials, config);
-
+    const issues = getBacklogIssuesFiltered(config);
     Logger.log(`${config.name} 同期対象: ${issues.length}件`);
 
-    // フォルダを取得または作成
     const folder = getOrCreateFolder(config.folderName);
 
     let createdCount = 0;
@@ -477,24 +306,21 @@ function syncConfigToMarkdown(config: SyncConfig): SyncResult {
         }
 
         const fileName = `${config.filePrefix}${issue.issueKey}.md`;
-
         const existingFiles = folder.getFilesByName(fileName);
         const fileExists = existingFiles.hasNext();
         const existingFile = fileExists ? existingFiles.next() : null;
 
-        const issueUpdated = new Date(issue.updated);
-
         if (fileExists && existingFile) {
           const fileUpdated = existingFile.getLastUpdated();
-
+          const issueUpdated = new Date(issue.updated);
           if (fileUpdated >= issueUpdated) {
             skippedCount++;
             return;
           }
         }
 
-        const issueDetail = getBacklogIssueDetailMulti(credentials, issue.issueKey);
-        const markdown = convertIssueToMarkdownMulti(issueDetail, credentials, config);
+        const issueDetail = getBacklogIssueDetail(config, issue.issueKey);
+        const markdown = convertIssueToMarkdown(issueDetail, config);
 
         if (fileExists && existingFile) {
           existingFile.setContent(markdown);
@@ -506,7 +332,6 @@ function syncConfigToMarkdown(config: SyncConfig): SyncResult {
           Logger.log(`${config.name} 作成: ${fileName}`);
         }
 
-        // ステータスを同期
         const fileId =
           fileExists && existingFile
             ? existingFile.getId()
@@ -540,18 +365,18 @@ function syncConfigToMarkdown(config: SyncConfig): SyncResult {
 }
 
 /**
- * 同期ログの記録（複数スペース対応）
+ * 同期ログの記録
  */
-function logMultiSyncResult(result: {
+function logSyncResult(result: {
   timestamp: Date;
   duration: number;
   results: SyncResult[];
 }): void {
   const spreadsheet = getOrCreateCommentsSpreadsheet();
-  let logSheet = spreadsheet.getSheetByName(BACKLOG_MULTI_CONFIG.SYNC_LOG_SHEET_NAME);
+  let logSheet = spreadsheet.getSheetByName(BACKLOG_CONFIG.SYNC_LOG_SHEET_NAME);
 
   if (!logSheet) {
-    logSheet = spreadsheet.insertSheet(BACKLOG_MULTI_CONFIG.SYNC_LOG_SHEET_NAME);
+    logSheet = spreadsheet.insertSheet(BACKLOG_CONFIG.SYNC_LOG_SHEET_NAME);
     logSheet.appendRow([
       "同期日時",
       "処理時間(秒)",
@@ -565,17 +390,17 @@ function logMultiSyncResult(result: {
     ]);
   }
 
-  result.results.forEach((spaceResult) => {
+  result.results.forEach((r) => {
     logSheet!.appendRow([
       result.timestamp,
       result.duration,
-      spaceResult.name,
-      spaceResult.total,
-      spaceResult.created,
-      spaceResult.updated,
-      spaceResult.skipped,
-      spaceResult.errors,
-      spaceResult.error || "",
+      r.name,
+      r.total,
+      r.created,
+      r.updated,
+      r.skipped,
+      r.errors,
+      r.error || "",
     ]);
   });
 }
@@ -584,15 +409,20 @@ function logMultiSyncResult(result: {
  * すべての設定に対して同期を実行
  */
 export function syncAllBacklogSpaces(): SyncAllResult {
-  Logger.log("=== 複数Backlogスペース同期開始 ===");
+  Logger.log("=== Backlog同期開始 ===");
   const startTime = new Date();
+  const configs = getBacklogConfigs();
+
+  if (configs.length === 0) {
+    Logger.log("同期設定がありません。WebアプリのBacklog設定から追加してください。");
+    return { success: true, duration: 0, results: [] };
+  }
 
   const results: SyncResult[] = [];
 
-  BACKLOG_MULTI_CONFIG.SYNC_CONFIGS.forEach((config) => {
+  configs.forEach((config) => {
     try {
-      const result = syncConfigToMarkdown(config);
-      results.push(result);
+      results.push(syncConfig(config));
     } catch (error) {
       Logger.log(`${config.name} 同期失敗: ${String(error)}`);
       results.push({
@@ -610,42 +440,25 @@ export function syncAllBacklogSpaces(): SyncAllResult {
   const endTime = new Date();
   const duration = (endTime.getTime() - startTime.getTime()) / 1000;
 
-  // 同期ログを記録
-  logMultiSyncResult({
-    timestamp: endTime,
-    duration: duration,
-    results: results,
-  });
+  logSyncResult({ timestamp: endTime, duration, results });
 
-  Logger.log("=== 複数Backlogスペース同期完了 ===");
+  Logger.log("=== Backlog同期完了 ===");
   Logger.log(`総処理時間: ${duration}秒`);
 
-  results.forEach((result) => {
-    Logger.log(
-      `[${result.name}] 作成:${result.created} 更新:${result.updated} スキップ:${result.skipped} エラー:${result.errors}`
-    );
-  });
-
-  // 最終同期時刻を保存
-  BACKLOG_MULTI_CONFIG.SYNC_CONFIGS.forEach((config) => {
+  configs.forEach((config) => {
     PropertiesService.getScriptProperties().setProperty(
-      BACKLOG_MULTI_CONFIG.LAST_SYNC_PROPERTY_PREFIX + config.name,
+      BACKLOG_CONFIG.LAST_SYNC_PROPERTY_PREFIX + config.name,
       endTime.toISOString()
     );
   });
 
-  return {
-    success: true,
-    duration: duration,
-    results: results,
-  };
+  return { success: true, duration, results };
 }
 
 /**
- * 自動同期のトリガー設定（複数スペース対応）
+ * 自動同期のトリガー設定（1時間ごと）
  */
 export function setupMultiAutoSync(): void {
-  // 既存のトリガーを削除
   const triggers = ScriptApp.getProjectTriggers();
   triggers.forEach((trigger) => {
     if (trigger.getHandlerFunction() === "syncAllBacklogSpaces") {
@@ -653,10 +466,8 @@ export function setupMultiAutoSync(): void {
     }
   });
 
-  // 1時間ごとのトリガーを作成
   ScriptApp.newTrigger("syncAllBacklogSpaces").timeBased().everyHours(1).create();
-
-  Logger.log("複数スペース自動同期トリガーを設定しました（1時間ごと）");
+  Logger.log("自動同期トリガーを設定しました（1時間ごと）");
 }
 
 /**
@@ -669,18 +480,24 @@ export function stopMultiAutoSync(): void {
       ScriptApp.deleteTrigger(trigger);
     }
   });
-
-  Logger.log("複数スペース自動同期トリガーを削除しました");
+  Logger.log("自動同期トリガーを削除しました");
 }
 
 /**
- * 手動同期の実行（UIから呼び出し可能）
+ * 手動同期の実行（UIから呼び出し）
  */
 export function manualSyncMulti(): { success: boolean; message: string } {
   try {
     const result = syncAllBacklogSpaces();
 
-    let message = "複数スペースの同期が完了しました。\n\n";
+    if (result.results.length === 0) {
+      return {
+        success: true,
+        message: "同期設定がありません。Backlog設定からスペースを追加してください。",
+      };
+    }
+
+    let message = "同期が完了しました。\n\n";
     result.results.forEach((r) => {
       message += `[${r.name}]\n`;
       message += `  作成: ${r.created}件\n`;
@@ -689,29 +506,28 @@ export function manualSyncMulti(): { success: boolean; message: string } {
       message += `  エラー: ${r.errors}件\n\n`;
     });
 
-    return { success: true, message: message };
+    return { success: true, message };
   } catch (error) {
     return { success: false, message: "エラー: " + String(error) };
   }
 }
 
 /**
- * 最終同期時刻の取得（すべてのスペース）
+ * 最終同期時刻の取得
  */
 export function getLastSyncTimeMulti(): Date | null {
-  const results: Record<string, Date | null> = {};
+  const configs = getBacklogConfigs();
+  if (configs.length === 0) return null;
 
-  BACKLOG_MULTI_CONFIG.SYNC_CONFIGS.forEach((config) => {
-    const lastSync = PropertiesService.getScriptProperties().getProperty(
-      BACKLOG_MULTI_CONFIG.LAST_SYNC_PROPERTY_PREFIX + config.name
-    );
+  const dates = configs
+    .map((config) => {
+      const val = PropertiesService.getScriptProperties().getProperty(
+        BACKLOG_CONFIG.LAST_SYNC_PROPERTY_PREFIX + config.name
+      );
+      return val ? new Date(val) : null;
+    })
+    .filter((d): d is Date => d !== null);
 
-    results[config.name] = lastSync ? new Date(lastSync) : null;
-  });
-
-  // 最も新しい同期時刻を返す
-  const dates = Object.values(results).filter((d): d is Date => d !== null);
   if (dates.length === 0) return null;
-
   return new Date(Math.max(...dates.map((d) => d.getTime())));
 }

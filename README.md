@@ -132,6 +132,10 @@ bun run clasp:login
 bun run clasp:create
 ```
 
+> **Note**: This generates `.clasp.json` containing your GAS script ID. This file is excluded from git (`.gitignore`). Do not commit it.
+>
+> **注意**: このコマンドで生成される `.clasp.json` にはGASのスクリプトIDが含まれます。`.gitignore` で除外済みのためコミットされませんが、意図的に追加しないよう注意してください。
+
 ### 3. Build and push / ビルドしてプッシュ
 
 ```bash
@@ -149,6 +153,10 @@ bun run deploy
    - Execute as: **Yourself** / 実行ユーザー：**自分**
    - Who has access: Your choice / アクセスできるユーザー：任意
 5. Click "Deploy" / 「デプロイ」をクリック
+
+> **Note**: The default access setting in `static/appsscript.json` is `"MYSELF"` (yourself only). Change it to `"DOMAIN"` or `"ANYONE_WITH_GOOGLE_ACCOUNT"` for team use. `appsscript.json` is intentionally tracked in git as it defines the GAS project configuration.
+>
+> **注意**: `static/appsscript.json` のデフォルトのアクセス設定は `"MYSELF"`（自分のみ）です。チームで使用する場合は `"DOMAIN"` または `"ANYONE_WITH_GOOGLE_ACCOUNT"` に変更してください。なお `appsscript.json` はGASプロジェクトの設定ファイルであるため、意図的にgit管理対象としています。
 
 ### 5. Create required folders in Google Drive / Google Driveに必要なフォルダを作成
 
