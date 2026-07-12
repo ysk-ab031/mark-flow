@@ -5,10 +5,6 @@ dist/
 node_modules/
 bun.lock
 
-# devenv
-.devenv/
-.devenv.flake.nix
-
 # Google Apps Script
 .clasp.json
 .claspignore

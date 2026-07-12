@@ -56,18 +56,15 @@ Traditional task management tools lock your data in proprietary formats. **mark-
 
 **For Developers / 開発者向け:**
 
-- [Nix](https://nixos.org/download.html) with [devenv](https://devenv.sh/)
-- Or: [Bun](https://bun.sh/) + [clasp](https://github.com/google/clasp)
+- [Bun](https://bun.sh/) (clasp is managed via package.json / clasp は package.json で管理)
 
 ---
 
 ## Development Setup / 開発環境構築
 
-### Using devenv (Recommended) / devenvを使用（推奨）
-
 ```bash
-# Enter the development shell / 開発シェルに入る
-devenv shell
+# Install Bun / Bunをインストール（mise 等のバージョンマネージャ経由でも可）
+curl -fsSL https://bun.sh/install | bash
 
 # Install dependencies / 依存関係をインストール
 bun install
@@ -77,22 +74,6 @@ bun run build
 
 # Type check / 型チェック
 bun run typecheck
-```
-
-### Manual Setup / 手動セットアップ
-
-```bash
-# Install Bun / Bunをインストール
-curl -fsSL https://bun.sh/install | bash
-
-# Install clasp globally / claspをグローバルインストール
-bun add -g @google/clasp
-
-# Install dependencies / 依存関係をインストール
-bun install
-
-# Build / ビルド
-bun run build
 ```
 
 ### Available Scripts / 利用可能なスクリプト
@@ -172,8 +153,6 @@ Google Drive (root)
 
 ```
 mark-flow/
-├── devenv.nix          # devenv configuration / devenv設定
-├── devenv.yaml         # devenv nixpkgs settings / devenv nixpkgs設定
 ├── package.json        # Bun package config / Bunパッケージ設定
 ├── tsconfig.json       # TypeScript config / TypeScript設定
 ├── .claspignore        # clasp ignore file / clasp除外設定
@@ -304,7 +283,6 @@ Or run `setupMultiBacklogCredentials()` from the script editor for interactive s
 | Build Tool      | Bun + esbuild                                  |
 | GAS Plugin      | esbuild-gas-plugin                             |
 | Deployment      | clasp                                          |
-| Dev Environment | devenv (Nix)                                   |
 | Frontend        | HTML5, Tailwind CSS, Marked.js                 |
 | Storage         | Google Drive (files), Google Sheets (metadata) |
 | Integration     | Backlog API                                    |
@@ -408,7 +386,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - UI powered by [Tailwind CSS](https://tailwindcss.com)
 - Markdown rendering by [Marked.js](https://marked.js.org)
 - Integrates with [Backlog](https://backlog.com)
-- Development environment by [devenv](https://devenv.sh)
 
 ---
 
